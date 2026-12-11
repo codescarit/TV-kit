@@ -16,7 +16,7 @@ You need a Mac with macOS 15 or later, Google Chrome, Microsoft Excel and Homebr
 In Claude Code:
 
 ```
-/plugin marketplace add <git url or local path of this repo>
+/plugin marketplace add codescarit/TV-kit
 /plugin install test-video@walsh-test-video
 /test-video:setup
 ```
