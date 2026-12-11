@@ -1,0 +1,13 @@
+{
+  "title": "My Feature",
+  "slug": "my-feature",
+  "ticket": "My Feature",
+  "tester": "Your Name",
+  "display": "largest",
+  "narration": {
+    "intro": "Hi, this is <name>. This is testing round one for <feature>. I'm testing on my local setup.",
+    "setup": "First, the setup.",
+    "done": "All cases passed. I mark the testing round as completed and save the sheet.",
+    "outro": "That's the end of round one. Thanks."
+  }
+}

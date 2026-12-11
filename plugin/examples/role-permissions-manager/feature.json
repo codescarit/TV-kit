@@ -1,0 +1,13 @@
+{
+  "title": "Role Permissions (Manager)",
+  "slug": "role-permissions-manager",
+  "ticket": "Role Permissions P1 (Manager)",
+  "tester": "Raju",
+  "display": "largest",
+  "narration": {
+    "intro": "Hi, this is Raju. This is testing round one for Role Permissions, phase one, Manager only. I'm testing on my local setup with the feature flag on. ",
+    "setup": "First, the setup. Hospital B is reset, so it has no saved settings. Hospital A is saved with inspection View All, Delete off, and the Inspection Count report off for the Manager.",
+    "done": "All seventeen cases have a result, so I click Testing Round Completed. The round is stamped and the buttons are removed.",
+    "outro": "Afterwards both accounts are reset to global, so my local setup is back to normal. That's round one for Role Permissions, Manager. The sheet and this recording go on the ticket for QA review. Thanks."
+  }
+}

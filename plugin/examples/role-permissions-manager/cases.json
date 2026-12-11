@@ -1,0 +1,121 @@
+[
+ {
+  "id": 1,
+  "area": "Zero impact",
+  "title": "Flag off",
+  "case": "Flag off: no Account UI/UX Settings tab; a saved Manager row is ignored and the Manager works exactly as today",
+  "narration": "Case one: the flag is off. I turn the flag off. In QUBE the account now has only three tabs, there's no Account UI/UX Settings. And the Manager in Hospital A can still delete, so the saved settings are ignored. Everything works as today. [Pass.] Now I turn the flag back on."
+ },
+ {
+  "id": 2,
+  "area": "Zero impact",
+  "title": "Flag on, never-saved account",
+  "case": "Flag on, account never saved: Manager inspection list, Delete, follow-ups (informed party), reports and dashboard all same as flag off",
+  "narration": "Case two: flag on, but Hospital B was never saved. The Manager sees exactly what they see today: no note on the list, Delete is enabled, no Edit button, follow-ups work as today, and every report is in the menu. [Pass.]"
+ },
+ {
+  "id": 3,
+  "area": "Zero impact",
+  "title": "Other roles unaffected",
+  "case": "Flag on, account saved (View All, Delete off, a report off): Account Admin, Evaluator and Operator behave exactly as today",
+  "narration": "Case three: Hospital A has saved settings, but they're only for the Manager. Account Admin can still delete and still sees Inspection Count. Evaluator can start an inspection and Operator sees the follow-ups list, as today. [Pass.]"
+ },
+ {
+  "id": 4,
+  "area": "QUBE settings tab",
+  "title": "Never-saved defaults",
+  "case": "Never-saved account: tab shows Manager — Default with the \"not saved\" banner and today's values (Inspections: Only assigned, Edit off, Delete on; Follow-ups: Only assigned, Edit on, Delete on; all 7 reports on); opening saves nothing",
+  "narration": "Case four: an account that was never saved. The tab shows the \"not saved\" banner and today's Manager values: inspections only assigned, edit off, delete on; follow-ups only assigned, edit on, delete on; and the reports on. Just opening the page saves nothing. [Pass.]"
+ },
+ {
+  "id": 5,
+  "area": "QUBE settings tab",
+  "title": "Save and Cancel",
+  "case": "Save creates one account copy (toast, reload keeps values); saving again updates the same row, never a duplicate; Cancel restores saved values",
+  "narration": "Case five: I set View to All and save. There's the toast, and after reload the value is kept. Saving again just updates it. And Cancel puts the form back to the saved values. [Pass.]"
+ },
+ {
+  "id": 6,
+  "area": "QUBE settings tab",
+  "title": "Module off",
+  "case": "Module off (Inspections, Follow-ups or Reports) greys and turns off all its controls and saves them off; Role dropdown lists Manager only",
+  "narration": "Case six: when I switch the Follow-ups module off, all its controls turn off and grey out, and that is what gets saved. The Role dropdown lists only Manager. [Pass.]"
+ },
+ {
+  "id": 7,
+  "area": "QUBE settings tab",
+  "title": "Reset to global",
+  "case": "Reset to global: confirm, row deleted, banner back; the Manager gets today's behaviour on the very next call (no cache wait). Same for Save: takes effect at once",
+  "narration": "Case seven: Reset to global. After I confirm, the banner is back, and on the very next load the Manager is back to today's behaviour. No waiting for a cache. [Pass.]"
+ },
+ {
+  "id": 8,
+  "area": "Account isolation",
+  "title": "Account isolation",
+  "case": "Saving Hospital A does not change Hospital B: Manager of B still gets today's behaviour (e.g. Delete works when A has Delete off)",
+  "narration": "Case eight: Hospital A has Delete off, but that doesn't touch Hospital B. The Manager in Hospital B can still delete. [Pass.]"
+ },
+ {
+  "id": 9,
+  "area": "Account isolation",
+  "title": "Account switch",
+  "case": "Manager in two accounts: switch A > B > A, each account applies its own settings (A saved rules, B today's behaviour)",
+  "narration": "Case nine: the same Manager switches from A to B and back to A. Each account uses its own settings: Delete greyed in A, enabled in B, greyed again in A. [Pass.]"
+ },
+ {
+  "id": 10,
+  "area": "Inspections",
+  "title": "Inspection View",
+  "case": "View = Only assigned: list shows only Notify-Manager inspections with the note; View = All: same list and count as Account Admin, a non-assigned inspection opens, Word export and activity log work",
+  "narration": "Case ten: with View set to Only assigned, the Manager sees only the inspections they're notified on, with this note. With View All, the list is the same as the Account Admin's, same count. And the Manager can open any inspection, export Word, and see the activity log. [Pass.]"
+ },
+ {
+  "id": 11,
+  "area": "Inspections",
+  "title": "Delete",
+  "case": "Delete off: Delete greyed with tooltip \"You don't have permission to delete inspections.\", API 403, stale page shows a plain error; Delete on: deletes as today",
+  "narration": "Case eleven: Delete off. The button is greyed with a clear reason. If the setting changes while the page is open, clicking Delete just shows a plain error and nothing is deleted. With Delete on, the Manager deletes the inspection as today. [Pass.]"
+ },
+ {
+  "id": 12,
+  "area": "Inspection edit",
+  "title": "Edit on",
+  "case": "Edit on: submitted and in-progress cards open Edit directly; change answers and Complete: score recalculated, follow-ups created/removed as for an evaluator, activity log shows the Manager; Cancel restores answers",
+  "narration": "Case twelve: Edit on. Submitted and in-progress inspections open straight in Edit, like for an admin. I change an answer and complete: the inspection is updated with its new score. And Cancel leaves without saving. [Pass.]"
+ },
+ {
+  "id": 13,
+  "area": "Inspection edit",
+  "title": "Edit off",
+  "case": "Edit off: no Edit button, edit URL goes back to View, edit-session/answer/submit APIs 403; Edit on with View = Only assigned and not Notify Manager: 404",
+  "narration": "Case thirteen: Edit off. The inspection opens in View: no Edit button, Complete is greyed, and the edit link just goes back to View. And with View Only assigned, the Manager can't open the edit page of an inspection they're not notified on. [Pass.]"
+ },
+ {
+  "id": 14,
+  "area": "Follow-ups",
+  "title": "Follow-up View",
+  "case": "View = Only assigned: informed-party list with the note; View = All: same lists and tab counts as Account Admin, non-informed follow-up opens; dashboard follow-up cards follow this View",
+  "narration": "Case fourteen: follow-ups. Only assigned shows the informed-party list with the note. View All gives the same list and count as the Account Admin, and the dashboard follow-up cards follow the same setting. [Pass.]"
+ },
+ {
+  "id": 15,
+  "area": "Follow-ups",
+  "title": "Follow-up Edit / Delete",
+  "case": "Edit off: drawer read-only with reason, APIs 403; Edit on: status, notes and due date can be changed; ⋮ menu by setting (Word always, Resend with Edit, Delete with Delete); Delete off: API 403",
+  "narration": "Case fifteen: with follow-up Edit off, the drawer is read-only and says why. With Edit on, the Manager can change status, notes and the due date. The menu shows Word always, Resend only with Edit, and Delete only with Delete. [Pass.]"
+ },
+ {
+  "id": 16,
+  "area": "No-permission UX",
+  "title": "Module off",
+  "case": "Inspections, Follow-ups or Reports module off: side menu hides it, URL shows \"You don't have access to …\" page with Go to Dashboard, API 403",
+  "narration": "Case sixteen: with the Follow-ups module off, it's gone from the side menu, and the direct link shows the No access page with Go to Dashboard. [Pass.]"
+ },
+ {
+  "id": 17,
+  "area": "Multiple roles",
+  "title": "Multiple roles",
+  "case": "Manager + Evaluator user: switch roles, settings apply only as Manager, Evaluator works as today; roles never merged (Manager with Delete off cannot delete own Evaluator inspection)",
+  "narration": "Case seventeen: a user with Manager and Evaluator roles. The settings apply only while they're the Manager. As Evaluator everything works as today. Back as Manager, with Delete off, they can't delete even an inspection they did as Evaluator: the roles are never merged. [Pass.]"
+ }
+]

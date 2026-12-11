@@ -1,0 +1,14 @@
+{
+  "name": "walsh-test-video",
+  "description": "Test video kit: QA sheet + self-tested Playwright run + recorded, narrated test video.",
+  "owner": {
+    "name": "Walsh Integrated dev team"
+  },
+  "plugins": [
+    {
+      "name": "test-video",
+      "source": "./plugin",
+      "description": "Turn a feature's test cases into a QA test sheet, test them in the app with Claude, and record a narrated test video."
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "test-video",
+  "version": "1.0.0",
+  "description": "Test cases -> Excel QA sheet -> self-tested Playwright run -> recorded video with your voiceover.",
+  "author": { "name": "Walsh Integrated dev team" }
+}

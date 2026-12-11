@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "area": "Example area",
+    "title": "Short title shown in the video",
+    "case": "What is tested and what is expected, as written in the QA sheet.",
+    "narration": "Case one: what I do and what I see. Pass."
+  }
+]

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voice Studio</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e8eaef; --mute:#8b93a7; --accent:#2e7d32; --rec:#e5484d; --warn:#f5a524; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); height:100vh; display:grid; grid-template-columns:300px 1fr; }
+  aside { border-right:1px solid var(--line); overflow:auto; background:var(--panel); }
+  aside h1 { font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); margin:16px 16px 8px; }
+  .seg { display:flex; align-items:center; gap:10px; padding:9px 16px; cursor:pointer; border-left:3px solid transparent; }
+  .seg:hover { background:#1d212b; }
+  .seg.active { background:#1f2530; border-left-color:var(--accent); }
+  .dot { width:10px; height:10px; border-radius:50%; background:#3a4150; flex:none; }
+  .seg.recorded .dot { background:var(--accent); }
+  .seg .t { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .seg .d { color:var(--mute); font-variant-numeric:tabular-nums; font-size:12px; }
+  .seg .d.long { color:var(--warn); }
+  main { display:grid; grid-template-rows:auto 1fr auto; min-height:0; }
+  .top { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:20px; padding:20px 24px 0; }
+  video { width:100%; border-radius:8px; background:#000; display:block; }
+  .meta { color:var(--mute); font-size:12px; margin-top:8px; display:flex; gap:16px; font-variant-numeric:tabular-nums; }
+  .bar { height:6px; background:#262b36; border-radius:3px; margin-top:8px; position:relative; overflow:hidden; }
+  .bar i { position:absolute; left:0; top:0; bottom:0; background:var(--accent); width:0; }
+  .bar b { position:absolute; top:0; bottom:0; width:2px; background:#fff; opacity:.6; }
+  h2 { margin:0 0 6px; font-size:20px; }
+  .script { font-size:22px; line-height:1.5; background:#12151b; border:1px solid var(--line); border-radius:8px; padding:16px 18px; min-height:220px; outline:none; white-space:pre-wrap; }
+  .script:focus { border-color:#3b4456; }
+  .hint { color:var(--mute); font-size:12px; margin-top:6px; }
+  .controls { display:flex; gap:10px; align-items:center; padding:16px 24px; flex-wrap:wrap; }
+  button { font:inherit; color:var(--text); background:#232836; border:1px solid #313849; border-radius:8px; padding:10px 16px; cursor:pointer; }
+  button:hover:not(:disabled) { background:#2a3040; }
+  button:disabled { opacity:.4; cursor:default; }
+  button.rec { background:var(--rec); border-color:var(--rec); font-weight:600; min-width:150px; }
+  button.rec.on { animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.65; } }
+  button.primary { background:var(--accent); border-color:var(--accent); font-weight:600; }
+  .timer { font-variant-numeric:tabular-nums; font-size:18px; min-width:120px; }
+  .level { width:120px; height:8px; background:#262b36; border-radius:4px; overflow:hidden; }
+  .level i { display:block; height:100%; width:0; background:#4caf50; transition:width 60ms; }
+  footer { border-top:1px solid var(--line); padding:12px 24px; display:flex; align-items:center; gap:14px; background:var(--panel); }
+  footer .s { color:var(--mute); flex:1; }
+  a { color:#7cc4ff; }
+  kbd { background:#262b36; border-radius:4px; padding:1px 6px; font-size:12px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Segments</h1>
+  <div id="list"></div>
+</aside>
+<main>
+  <div class="top">
+    <div>
+      <video id="v" src="/video" preload="auto" muted playsinline></video>
+      <div class="bar"><i id="prog"></i><b id="mark" style="display:none"></b></div>
+      <div class="meta"><span id="segLen"></span><span id="voiceLen"></span><span id="finalLen"></span></div>
+    </div>
+    <div>
+      <h2 id="title"></h2>
+      <div id="script" class="script" contenteditable="true" spellcheck="false"></div>
+      <div class="hint">Click the text to edit it (saved automatically). The video plays while you speak; if you talk longer than the clip, the final video holds the last frame until you finish.</div>
+    </div>
+  </div>
+  <div></div>
+  <div class="controls">
+    <button id="recBtn" class="rec">● Record</button>
+    <span class="timer" id="timer">0.0 s</span>
+    <div class="level"><i id="lvl"></i></div>
+    <button id="playBtn" disabled>▶ Play take</button>
+    <button id="delBtn" disabled>Delete take</button>
+    <button id="prevBtn">← Prev</button>
+    <button id="nextBtn">Next →</button>
+    <span class="hint"><kbd>Space</kbd> record/stop · <kbd>P</kbd> play take · <kbd>←</kbd>/<kbd>→</kbd> segments</span>
+  </div>
+  <footer>
+    <button id="buildBtn" class="primary">Build final video</button>
+    <span class="s" id="buildStatus"></span>
+  </footer>
+</main>
+<script>
+const LEAD = 0.4;
+const $ = (id) => document.getElementById(id);
+const v = $('v');
+let segs = [], cur = 0, rec = null, chunks = [], stream = null, recStart = 0, tick = null, audio = null, analyser = null;
+
+async function load() {
+  fetch('/api/info').then((r) => r.json()).then((i) => { document.title = 'Voice Studio — ' + i.title; });
+  segs = await (await fetch('/api/segments')).json();
+  renderList();
+}
+function fmt(s) { return s.toFixed(1) + ' s'; }
+function renderList() {
+  $('list').innerHTML = segs.map((s, i) => {
+    const long = s.recorded && s.voiceSec + 1 > s.segSec;
+    return `<div class="seg ${i === cur ? 'active' : ''} ${s.recorded ? 'recorded' : ''}" data-i="${i}">
+      <span class="dot"></span><span class="t">${s.title}</span>
+      <span class="d ${long ? 'long' : ''}">${s.recorded ? s.voiceSec.toFixed(0) + '/' : ''}${s.segSec.toFixed(0)}s</span></div>`;
+  }).join('');
+  document.querySelectorAll('.seg').forEach((el) => el.onclick = () => select(+el.dataset.i));
+  show();
+}
+function show() {
+  const s = segs[cur];
+  $('title').textContent = s.title;
+  $('script').textContent = s.script;
+  $('segLen').textContent = 'Video: ' + fmt(s.segSec);
+  $('voiceLen').textContent = s.recorded ? 'Voice: ' + fmt(s.voiceSec) : 'No voice yet';
+  $('finalLen').textContent = s.recorded ? 'Final: ' + fmt(s.finalSec) + (s.finalSec > s.segSec + 0.05 ? ' (last frame held)' : '') : '';
+  $('playBtn').disabled = !s.recorded;
+  $('delBtn').disabled = !s.recorded;
+  v.pause();
+  v.currentTime = s.segSec > 0.05 ? s.start : Math.max(0, s.start - 0.2);
+  $('prog').style.width = '0';
+}
+function select(i) {
+  if (rec) return;
+  stopPlay();
+  cur = Math.max(0, Math.min(segs.length - 1, i));
+  renderList();
+}
+
+// save edited script
+let saveT = null;
+$('script').addEventListener('input', () => {
+  clearTimeout(saveT);
+  const id = segs[cur].id, txt = $('script').innerText;
+  segs[cur].script = txt;
+  saveT = setTimeout(() => fetch('/api/script/' + id, { method: 'POST', body: txt }), 500);
+});
+
+// play the segment's video window; video pauses at segment end
+function playSegment() {
+  const s = segs[cur];
+  v.currentTime = s.start;
+  if (s.segSec > 0.05) v.play();
+}
+v.addEventListener('timeupdate', () => {
+  const s = segs[cur];
+  if (!s) return;
+  const p = s.segSec > 0 ? (v.currentTime - s.start) / s.segSec : 1;
+  $('prog').style.width = Math.max(0, Math.min(1, p)) * 100 + '%';
+  if (v.currentTime >= s.end - 0.03 && !v.paused) v.pause();
+});
+
+async function startRec() {
+  stopPlay();
+  if (!stream) {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+    const ctx = new AudioContext();
+    analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const buf = new Uint8Array(analyser.fftSize);
+    (function meter() {
+      analyser.getByteTimeDomainData(buf);
+      let m = 0; for (const x of buf) m = Math.max(m, Math.abs(x - 128));
+      $('lvl').style.width = Math.min(100, m / 1.2) + '%';
+      requestAnimationFrame(meter);
+    })();
+  }
+  chunks = [];
+  rec = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  rec.onstop = upload;
+  rec.start(200);
+  recStart = performance.now();
+  $('recBtn').textContent = '■ Stop'; $('recBtn').classList.add('on');
+  const s = segs[cur];
+  $('mark').style.display = 'none';
+  tick = setInterval(() => { $('timer').textContent = ((performance.now() - recStart) / 1000).toFixed(1) + ' s / ' + s.segSec.toFixed(0) + ' s'; }, 100);
+  setTimeout(playSegment, LEAD * 1000 * 0); // video starts with you
+}
+function stopRec() {
+  if (!rec) return;
+  rec.stop(); rec = null;
+  clearInterval(tick);
+  v.pause();
+  $('recBtn').textContent = 'Saving…'; $('recBtn').classList.remove('on'); $('recBtn').disabled = true;
+}
+async function upload() {
+  const blob = new Blob(chunks, { type: 'audio/webm' });
+  const id = segs[cur].id;
+  const r = await fetch('/api/voice/' + id, { method: 'POST', body: blob });
+  const s = await r.json();
+  segs[cur] = s;
+  $('recBtn').textContent = '● Record'; $('recBtn').disabled = false;
+  renderList();
+}
+
+function stopPlay() { if (audio) { audio.pause(); audio = null; } v.pause(); }
+function playTake() {
+  const s = segs[cur];
+  if (!s.recorded) return;
+  stopPlay();
+  audio = new Audio('/api/voice/' + s.id + '/clean?t=' + Date.now());
+  playSegment();
+  setTimeout(() => audio && audio.play(), LEAD * 1000);
+}
+async function delTake() {
+  const s = segs[cur];
+  if (!s.recorded || !confirm('Delete the take for ' + s.title + '?')) return;
+  await fetch('/api/voice/' + s.id, { method: 'DELETE' });
+  await load();
+}
+
+$('recBtn').onclick = () => (rec ? stopRec() : startRec());
+$('playBtn').onclick = playTake;
+$('delBtn').onclick = delTake;
+$('prevBtn').onclick = () => select(cur - 1);
+$('nextBtn').onclick = () => select(cur + 1);
+document.addEventListener('keydown', (e) => {
+  if (document.activeElement === $('script')) return;
+  if (e.code === 'Space') { e.preventDefault(); rec ? stopRec() : startRec(); }
+  if (e.key === 'p' || e.key === 'P') playTake();
+  if (e.key === 'ArrowRight') select(cur + 1);
+  if (e.key === 'ArrowLeft') select(cur - 1);
+});
+
+// build
+let poll = null;
+$('buildBtn').onclick = async () => {
+  const missing = segs.filter((s) => !s.recorded).length;
+  if (missing && !confirm(missing + ' segment(s) have no voice; they will be silent. Build anyway?')) return;
+  await fetch('/api/build', { method: 'POST' });
+  $('buildBtn').disabled = true;
+  poll = setInterval(async () => {
+    const b = await (await fetch('/api/build')).json();
+    if (b.running) $('buildStatus').textContent = b.step + '…';
+    else {
+      clearInterval(poll); $('buildBtn').disabled = false;
+      $('buildStatus').innerHTML = b.done ? `Done (${(b.sec / 60).toFixed(1)} min): <a href="/final" target="_blank">watch final video</a> — saved as ${b.out.split('/').pop()}` : 'Failed: ' + b.error;
+    }
+  }, 1000);
+};
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+#!/bin/bash
+# tv — test video kit. Run `tv help`.
+set -e
+SELF="$(readlink -f "$0" 2>/dev/null || python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$0")"
+KIT="$(cd "$(dirname "$SELF")/.." && pwd)"
+STATE="$HOME/.test-video"
+export NODE_PATH="$STATE/runtime/node_modules"
+TV_HOME="${TV_HOME:-$PWD/test-videos}"
+
+die() { echo "tv: $*" >&2; exit 1; }
+
+# feature folder from a path or a slug under $TV_HOME
+fdir() {
+  local a="${1:-}"
+  [ -z "$a" ] && die "give a feature folder or slug"
+  if [ -f "$a/feature.json" ]; then (cd "$a" && pwd); return; fi
+  if [ -f "$TV_HOME/$a/feature.json" ]; then echo "$TV_HOME/$a"; return; fi
+  die "no feature.json in '$a' or '$TV_HOME/$a'"
+}
+
+need_runtime() { [ -d "$NODE_PATH/playwright" ] || die "not set up on this Mac yet: run \`tv setup\`"; }
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  setup)   exec "$KIT/setup/setup.sh" "$@" ;;
+  doctor)  exec "$KIT/setup/doctor.sh" "$@" ;;
+
+  new)
+    slug="${1:?usage: tv new <slug> [\"Title\"]}"; title="${2:-$slug}"
+    d="$TV_HOME/$slug"; [ -e "$d" ] && die "$d already exists"
+    mkdir -p "$TV_HOME"; cp -R "$KIT/templates/feature" "$d"
+    mv "$d/env.example" "$d/.env"; mv "$d/gitignore" "$d/.gitignore"
+    python3 - "$d/feature.json" "$title" "$slug" <<'PY'
+import json,sys; p,t,s=sys.argv[1:]; f=json.load(open(p)); f['title']=t; f['slug']=s; f['ticket']=t; json.dump(f,open(p,'w'),indent=2,ensure_ascii=False)
+PY
+    echo "created $d"
+    echo "next: fill cases.json, .env, steps.js — then: tv excel $slug && tv dry $slug" ;;
+
+  excel)
+    d=$(fdir "$1"); python3 "$KIT/excel/fill.py" "$d"
+    [ "${2:-}" = "--open" ] && open -a "Microsoft Excel" "$d/out/base.xlsm" ; true ;;
+
+  check-excel) need_runtime; exec node "$KIT/runner/excel-check.js" "$@" ;;
+
+  dry)
+    need_runtime; d=$(fdir "$1"); shift
+    [ -f "$d/out/base.xlsm" ] || python3 "$KIT/excel/fill.py" "$d"
+    FAST=1 node "$KIT/runner/run.js" "$d" --dry "$@" ;;
+
+  run)  # slow, not recorded (watch it like the video, no recording)
+    need_runtime; d=$(fdir "$1"); shift
+    node "$KIT/runner/run.js" "$d" "$@" ;;
+
+  record)
+    need_runtime; d=$(fdir "$1"); shift
+    [ -f "$d/out/dry-ok.json" ] || die "no passing dry run yet: run \`tv dry $(basename "$d")\` first"
+    node "$KIT/runner/run.js" "$d" --rec "$@"
+    python3 "$KIT/video/trim.py" "$d"
+    echo "next: tv voice $(basename "$d")" ;;
+
+  trim)   d=$(fdir "$1"); shift; python3 "$KIT/video/trim.py" "$d" "$@" ;;
+
+  voice)
+    need_runtime; d=$(fdir "$1")
+    [ -f "$d/out/segments.json" ] || die "no out/segments.json: run \`tv record\` (or \`tv trim\`) first"
+    port="${VOICE_PORT:-4321}"
+    if lsof -ti tcp:$port >/dev/null; then lsof -ti tcp:$port | xargs kill; sleep 1; fi
+    nohup node "$KIT/voice-studio/server.js" "$d" > "$d/out/voice-studio.log" 2>&1 &
+    sleep 1.5; open "http://localhost:$port"
+    echo "Voice Studio: http://localhost:$port  (stop: tv voice-stop)" ;;
+
+  voice-stop) lsof -ti tcp:${VOICE_PORT:-4321} | xargs kill 2>/dev/null; echo stopped ;;
+
+  build)
+    d=$(fdir "$1"); port="${VOICE_PORT:-4321}"
+    lsof -ti tcp:$port >/dev/null || { nohup node "$KIT/voice-studio/server.js" "$d" > "$d/out/voice-studio.log" 2>&1 & sleep 1.5; }
+    curl -s -X POST "http://localhost:$port/api/build" >/dev/null
+    while :; do s=$(curl -s "http://localhost:$port/api/build"); echo "$s" | grep -q '"running":true' || break; sleep 2; done
+    echo "$s" ;;
+
+  status)
+    d=$(fdir "$1"); echo "$d"
+    for f in out/base.xlsm out/dry-ok.json out/raw.mov out/trimmed.mp4 out/segments.json; do
+      [ -e "$d/$f" ] && echo "  ✓ $f" || echo "  · $f"; done
+    [ -f "$d/out/results.json" ] && python3 -c "import json,sys;r=json.load(open(sys.argv[1]));print('  last run:',' '.join(f'{k}:{v[\"result\"]}' for k,v in r.items() if k!='0'))" "$d/out/results.json"
+    ls "$d/out/voice/"*.webm 2>/dev/null | wc -l | xargs echo "  voice takes:" ;;
+
+  help|*)
+    cat <<EOF
+tv — record a feature's test run as a video (Excel test sheet + Chrome + voiceover)
+
+first time on a Mac:
+  tv setup                 install tools, build recorder, ask for permissions, check Excel
+  tv doctor                re-check everything
+
+per feature (folder = \$TV_HOME/<slug>, default ./test-videos/<slug>):
+  tv new <slug> "Title"    new feature folder from the template
+  tv excel <slug> [--open] cases.json -> out/base.xlsm (the QA test sheet)
+  tv dry <slug> [--cases 1,3-5]   fast self-test with Excel, no recording (must pass before record)
+  tv run <slug>            same at video speed, not recorded
+  tv record <slug>         recorded run, then trims idle parts -> out/trimmed.mp4 + segments
+  tv voice <slug>          Voice Studio: read each script, record, build the final video
+  tv build <slug>          build the final video without the UI
+  tv status <slug>
+  tv check-excel           Excel calibration + macro test
+EOF
+    ;;
+esac
